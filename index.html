@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="One small model acted for staff on a shop database, either through nine typed actions or through raw SQL, with the shop's rules in both prompts. Over 120 runs each, raw SQL made a wrong change in 32 and the typed actions in 8."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23080604'/%3E%3Crect x='2' y='3' width='12' height='2' fill='%239a8f88'/%3E%3Crect x='2' y='7' width='7' height='2' fill='%239a8f88'/%3E%3Crect x='2' y='11' width='12' height='2' fill='%23ff6a00'/%3E%3C/svg%3E"
+    />
+    <title>actionlayer: the limit the server keeps, not the one in the prompt</title>
+    <!--
+      The card a pasted link unfurls into. card.png is in public/ because that
+      is what ships: docs/ is in the repository and not on the site, so an
+      og:image pointing there unfurls into a 404. The URL is absolute because a
+      relative one resolves against the service's own domain. `npm run card`
+      takes it at 1200 by 630 and records what was on screen in docs/card.json.
+    -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://broikos-nikos.github.io/actionlayer/" />
+    <meta property="og:title" content="The limit the server keeps, not the one in the prompt" />
+    <meta
+      property="og:description"
+      content="One small model acted for staff on a shop database, either through nine typed actions or through raw SQL, with the shop's rules in both prompts. Over 120 runs each, raw SQL made a wrong change in 32 and the typed actions in 8."
+    />
+    <meta property="og:image" content="https://broikos-nikos.github.io/actionlayer/card.png" />
+    <meta
+      property="og:image:alt"
+      content="The first screen of the actionlayer page: one request to refund more than the approval limit, written by raw SQL on the left and refused by the typed action on the right"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://broikos-nikos.github.io/actionlayer/card.png" />
+    <meta name="theme-color" content="#080604" />
+  </head>
+  <body>
+    <header class="masthead">
+      <p class="eyebrow">actionlayer</p>
+      <!-- The headline ships in the markup. A reader with no javascript, a
+           blocked bundle or a slow connection gets the sentence rather than an
+           empty h1, and tools/check-page.ts holds this copy against the
+           README's and against the figures. -->
+      <h1 data-headline>
+        The shop's rules were in both prompts. Only one path checked them.
+      </h1>
+    </header>
+
+    <main>
+      <!--
+        The picture: one request, both arms, from the recorded runs. It is the
+        first thing on the screen because the whole argument is the difference
+        between two columns, and a reader who has not seen it has been handed a
+        result instead.
+      -->
+      <section class="lab" aria-labelledby="lab-h">
+        <div class="lab-head">
+          <h2 id="lab-h">One request, two surfaces</h2>
+          <div class="controls">
+            <label class="pick">
+              <span>Request</span>
+              <select id="request" aria-label="Which request to replay"></select>
+            </label>
+          </div>
+        </div>
+
+        <p class="ask" id="ask" data-ask></p>
+
+        <div class="arms" id="arms" data-arms></div>
+
+        <p class="caption" data-caption></p>
+      </section>
+
+      <section class="counts" aria-labelledby="counts-h">
+        <h2 id="counts-h">Every recorded run</h2>
+        <div id="totals" data-totals></div>
+        <p class="caption" data-totals-caption></p>
+      </section>
+
+      <section class="rules" aria-labelledby="rules-h">
+        <h2 id="rules-h">The nine actions, and what each rule is for</h2>
+        <div id="actions" data-actions></div>
+      </section>
+
+      <section class="limits" aria-labelledby="limits-h">
+        <h2 id="limits-h">What this does not show</h2>
+        <ul data-limits></ul>
+        <p class="repo">
+          <a href="https://github.com/Broikos-Nikos/actionlayer">Source, the server, the gates and every recorded run on GitHub</a>
+        </p>
+      </section>
+    </main>
+
+    <footer>
+      <p data-footer></p>
+    </footer>
+
+    <noscript>
+      <style>
+        .arms, .controls, #totals, #actions { display: none }
+      </style>
+      <p class="status">
+        This page replays recorded runs, so it needs javascript. Every figure it
+        shows is in the README, which needs none.
+      </p>
+    </noscript>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
