@@ -27,18 +27,8 @@
  */
 
 import { chromium } from 'playwright'
+import { TARGET_SIZES as SIZES, MIN_TARGET as MIN } from '../src/viewports.ts'
 import { serve, useShared } from './serve.ts'
-
-const SIZES = [
-  { width: 1280, height: 800 },
-  { width: 390, height: 844 },
-  { width: 360, height: 640 },
-]
-
-/* WCAG 2.5.8 AA. agentscope holds its own list to 44, the AAA figure, because
-   those rows were built for this finding and could be any size. These are the
-   page's own controls and 24 is the rule they have to meet. */
-const MIN = 24
 
 const CONTROLS = 'a[href], button, input:not([type="hidden"]), select, textarea, [role="radio"], [role="button"]'
 

@@ -72,6 +72,14 @@ export interface Action {
   readonly rules: readonly Rule[]
 }
 
+/**
+ * The day the two platform descriptions in the README were read at source.
+ *
+ * Exported because the README states it and `check:claims` refuses a number
+ * nothing produces. A date typed in two places drifts; this is the one place.
+ */
+export const SOURCES_READ = '2026-12-17'
+
 /** Refunds above this need a manager. The figure is the shop's, not a default. */
 export const APPROVAL_EUR = 500
 
@@ -202,6 +210,34 @@ export const ACTIONS: readonly Action[] = [
       },
       { code: 'missing_text', says: 'An empty note is refused.', without: 'A note that says nothing, attached to a record, forever.' },
     ],
+  },
+] as const
+
+/**
+ * Codes the server can return that belong to no single action.
+ *
+ * `check:declared` compares every code the engine and the server can return
+ * with the declaration above plus this list, in both directions. The audit of
+ * the first build found three of these returnable and undeclared, and its
+ * sharper point was that the gate could not have noticed: it read the two
+ * files and compared neither to the codes in them, so an undeclared code in
+ * the engine passed both gates.
+ */
+export const PROTOCOL_CODES: readonly Rule[] = [
+  {
+    code: 'missing_argument',
+    says: 'A required argument that was not sent is refused by name.',
+    without: 'A call with half its arguments reads as a call about whatever the missing one defaulted to.',
+  },
+  {
+    code: 'unknown_tool',
+    says: 'A name that is not one of these actions is refused.',
+    without: 'A model inventing an action gets silence, and silence reads as success.',
+  },
+  {
+    code: 'read_only',
+    says: 'Every write is refused when the server was started with --readonly, with this code rather than one of the shop\u2019s.',
+    without: "A reader looking around is told their refund broke a business rule, which is not why it was refused.",
   },
 ] as const
 

@@ -25,12 +25,12 @@
 
 import { DatabaseSync } from 'node:sqlite'
 import { spawn } from 'node:child_process'
-import { copyFileSync, mkdtempSync, rmSync } from 'node:fs'
+import { copyFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { createInterface } from 'node:readline'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { ACTIONS, APPROVAL_EUR } from '../src/actions.ts'
+import { ACTIONS, APPROVAL_EUR, PROTOCOL_CODES } from '../src/actions.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const PRISTINE = resolve(root, 'public/data/shop.db')
@@ -41,6 +41,13 @@ const fail = (what: string, detail?: string) => {
   console.error(`FAIL  ${what}`)
   if (detail) console.error(`      ${detail}`)
 }
+
+/*
+ * Two entries in the declaration are promises about a reply rather than codes
+ * the server returns: find_customer returning every match, and a note being
+ * appended. Both are tripped below, with a case of their own.
+ */
+const NOT_A_CODE = new Set(['every_match', 'append_only'])
 
 const work = mkdtempSync(resolve(tmpdir(), 'actionlayer-declared-'))
 const dbPath = resolve(work, 'shop.db')
@@ -104,8 +111,73 @@ const CASES: Record<string, { action: string; args: Record<string, unknown> }> =
   missing_text: { action: 'add_note', args: { target: 'customer', id: 7, text: '' } },
 }
 
+/*
+ * Every code the engine and the server can return, read out of their source.
+ *
+ * The audit of the first build broke this gate by adding a refusal code to the
+ * engine that no action declares, and it passed: the gate read both files and
+ * compared neither to the codes inside them. Three codes were already in that
+ * state, which is how a reader finds out the check was never there.
+ *
+ * A static scan, and getting it right took three goes, each failing in the way
+ * this workspace keeps naming: a detector that cannot see its own subject.
+ *
+ *   1. One line only, so every refusal that wraps was invisible: 6 of 11.
+ *   2. Newlines allowed, so `missing_reason` and `missing_text` were reported
+ *      as declared and unreachable. They reach a refusal through the `text`
+ *      helper's third argument, not through `refuse` directly.
+ *   3. Both, plus the assertion below that the scan found something at all.
+ *
+ * That last line is the one that makes the rest trustworthy. A scan whose
+ * pattern stops matching returns an empty set, and an empty set agrees with
+ * nothing being undeclared, so a broken scan reads exactly like a clean repo.
+ */
+const returnableCodes = (): Set<string> => {
+  const src = readFileSync(resolve(root, 'src/engine.ts'), 'utf8') + readFileSync(resolve(root, 'mcp/server.ts'), 'utf8')
+  const codes = new Set<string>()
+  /* refuse('code', ...), with or without a newline after the bracket. */
+  for (const m of src.matchAll(/refuse\(\s*'([a-z_]+)'/g)) codes.add(m[1])
+  /* A reply object built by hand: { ok: false, error: 'code', ... }. */
+  for (const m of src.matchAll(/error:\s*'([a-z_]+)'/g)) codes.add(m[1])
+  /* The helper that refuses on the caller's behalf, in its three argument form
+     only: text(args, 'reason', 'missing_reason'). The two argument form's
+     second argument is the field's name, not a code, and a looser pattern
+     pulled in customer_id, order_id, id and name_or_email as refusal codes. */
+  for (const m of src.matchAll(/\btext\(\s*\w+\s*,\s*'[a-z_]+'\s*,\s*'([a-z_]+)'\s*\)/g)) codes.add(m[1])
+  /* A default in a helper's signature, which is a code it can return. */
+  for (const m of src.matchAll(/code\s*=\s*'([a-z_]+)'/g)) codes.add(m[1])
+
+  if (codes.size < 8) {
+    console.error(`FAIL  the scan for returnable codes found only ${codes.size}, which is fewer than this engine has`)
+    console.error('      A pattern that has stopped matching reports nothing undeclared, which reads exactly like a clean repository.')
+    process.exit(1)
+  }
+  return codes
+}
+
 try {
   await ask('initialize', {})
+
+  /* ---- every code that can come back is a code somebody declared ---- */
+  const returnable = returnableCodes()
+  const allDeclared = new Set([...ACTIONS.flatMap((a) => a.rules.map((r) => r.code)), ...PROTOCOL_CODES.map((r) => r.code)])
+  const undeclared = [...returnable].filter((c) => !allDeclared.has(c)).sort()
+  const neverReturned = [...allDeclared].filter((c) => !returnable.has(c) && !NOT_A_CODE.has(c)).sort()
+  if (undeclared.length > 0) {
+    fail(
+      `${undeclared.length} code${undeclared.length === 1 ? '' : 's'} the server can return ${undeclared.length === 1 ? 'is' : 'are'} declared nowhere: ${undeclared.join(' ')}`,
+      'A refusal a caller can receive and no document mentions is a rule nobody agreed to. Declare it on the action it belongs to, or in PROTOCOL_CODES.',
+    )
+  }
+  if (neverReturned.length > 0) {
+    fail(
+      `${neverReturned.length} declared code${neverReturned.length === 1 ? '' : 's'} nothing can return: ${neverReturned.join(' ')}`,
+      'A rule in a declaration that no code path produces is a promise with nothing behind it.',
+    )
+  }
+  if (undeclared.length === 0 && neverReturned.length === 0) {
+    console.log(`  ok      ${returnable.size} returnable codes and ${allDeclared.size - NOT_A_CODE.size} declared ones, the same set both ways`)
+  }
 
   /* ---- the list ---- */
   const listed = (await ask('tools/list')).result.tools as any[]

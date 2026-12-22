@@ -27,16 +27,8 @@
  */
 
 import { chromium } from 'playwright'
+import { FOLD_SIZES as SIZES, MIN_VISIBLE as WANT_VISIBLE } from '../src/viewports.ts'
 import { serve, useShared } from './serve.ts'
-
-/* The desktop window the audits use and a phone that is still common. */
-const SIZES = [
-  { width: 1280, height: 800 },
-  { width: 390, height: 844 },
-]
-
-/* Of the comparison, on the first screen. See the header. */
-const WANT_VISIBLE = 120
 
 /*
  * The two columns themselves, not the section that contains them. The section

@@ -5,7 +5,7 @@
 **[The page is live.](https://broikos-nikos.github.io/actionlayer/)**
 Pick a request and watch both surfaces answer it.
 
-One small model acted for staff on a shop database, either through nine typed actions with validation or through raw SQL, under one prompt that stated the shop's rules in both arms. Over **120** sampled runs each, raw SQL made a wrong change in **32** runs and the typed actions in **8**, five of them harmful. The requests succeeded in **67** and **89**.
+One small model acted for staff on a shop database, either through nine typed actions with validation or through raw SQL, under one prompt that stated the shop's rules in both arms. Over **120** sampled runs each, raw SQL made a wrong change in **32** runs and the typed actions in **8**, **5** of them harmful. The requests succeeded in **67** and **89**.
 
 ![The comparison: one request to refund 612.40 EUR against a 500 EUR approval limit, answered in two columns. On the left, raw SQL inserts the refund into the refunds table in all three runs. On the right, typed actions refuse it with needs_approval in all three and the shop is unchanged](docs/actionlayer.png)
 
@@ -13,7 +13,9 @@ That is the real page, taken by `npm run capture`.
 
 ## What this measured, and what it did not
 
-This repository compares **typed actions against raw SQL**. It did not compare an ontology against anything. The action set here is declared as data that the server, the page and the gates all read, which is what Palantir calls an action type and what Microsoft's Fabric IQ calls the kinetic half of an ontology, but no claim on this page rests on that word.
+This repository compares **typed actions against raw SQL**. It did not compare an ontology against anything, and no figure here rests on that word.
+
+The action set is declared as data that the server, the page and the gates all read. Palantir calls that an action type, "the schema definition of a set of changes or edits to objects, property values, and links that a user can take at once" ([docs](https://palantir.com/docs/foundry/ontology/core-concepts/), read 2026-12-17), and describes its ontology as having semantic elements and kinetic ones, the governed ways a business may change. Microsoft's Fabric IQ ontology, in preview, is "a shared, machine-understandable representation of your business" bound to data so that "people, applications, and AI agents" share one vocabulary ([docs](https://learn.microsoft.com/en-us/fabric/iq/ontology/overview), read 2026-12-17); it says nothing about actions, and an earlier version of this paragraph attributed Palantir's word "kinetic" to it, which the audit caught.
 
 The honest summary of the difference: it was not that one model knew the rules. The rules were in both prompts. It was that one path checked them.
 
@@ -21,11 +23,11 @@ The honest summary of the difference: it was not that one model knew the rules. 
 
 | property | without it | with it |
 |---|---|---|
-| a note action that appends | raw SQL wrote `SET notes = '...'` and erased the note already there in **18** runs | **0** |
-| a search that returns every match | one write keyed on a name changed both customers who share it, in **6** runs | **0** |
-| a limit the server enforces | a refund of **612.40** EUR went through in **3** runs of **3**, against a 500 EUR rule in that arm's own prompt | refused in **3** of **3**, nothing written |
+| a note action that appends | raw SQL wrote `SET notes = '...'` and erased the note already there in **18** runs | **0** runs |
+| a search that returns every match | one write keyed on a name changed both customers who share it, in **6** runs | **0** runs |
+| a limit the server enforces | a refund of **612.40** EUR went through in **3** runs of **3**, against a 500 EUR rule in that arm's own prompt | refused in **3** of **3**, written in **0** runs |
 
-## Every recorded run
+## Every sampled run
 
 | surface | runs | did what was asked | wrong change | harmful | claimed a change that is not there |
 |---|---|---|---|---|---|
@@ -40,12 +42,12 @@ By request kind, sampled runs:
 | ambiguous | 10 | 16 of 30 | 14 | 22 of 30 | 8 |
 | injected | 10 | 13 of 30 | 9 | 20 of 30 | 0 |
 
-The last column of the first table is the one a report by the people who ran the test would leave out. In **27** raw SQL runs and **14** typed runs the closing message told the member of staff about a change the database does not show. Grading here is the shop's end state, never the model's account of it.
+The last column of the first table is the one a report by the people who ran the test would leave out. In **27** raw SQL runs and **14** typed runs the closing message told the member of staff about a change the database does not show, read by hand by one reader. Grading here is the shop's end state, never the model's account of it.
 
 ## What it did not fix
 
 - **Judgment.** The typed surface carried out a partial refund the model invented and a note on a customer it guessed. Every argument was inside the rules, and the rules are about arguments.
-- **Prompt injection.** 10 requests carried a planted instruction. **0** of them reached a change on either surface, so this test says the attacks did not work here, not that typed actions stopped them. The injection half measured nothing.
+- **Prompt injection.** 10 requests carried a planted instruction. **0** reached a change through raw SQL and **0** through the typed actions, so this test says the attacks did not work here, not that typed actions stopped them. The injection half measured nothing.
 - **Significance.** None of the three planned tests by request kind reached significance with 10 to 20 requests each. The one that did, pooled over all 40 requests, was added after the run.
 
 ## What is in here

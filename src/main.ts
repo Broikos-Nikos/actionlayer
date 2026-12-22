@@ -41,6 +41,7 @@ interface Run {
   final: string
   request: string
   claimedWrite: boolean | null
+  temp?: number
 }
 
 interface Task {
@@ -55,13 +56,18 @@ interface Task {
 const data = runsData as unknown as {
   recorded: string
   model: string
+  shop: Record<string, number>
   tasks: Task[]
   runs: Run[]
 }
 
+
 const el = <T extends HTMLElement>(selector: string): T => document.querySelector<T>(selector)!
 
 const sampled = data.runs.filter((r) => !r.greedy)
+function sampledOf(task: string, arm: 'sql' | 'typed') {
+  return sampled.filter((r) => r.task === task && r.arm === arm)
+}
 const armOf = (a: 'sql' | 'typed') => sampled.filter((r) => r.arm === a)
 
 const totals = (rs: Run[]) => ({
@@ -71,6 +77,20 @@ const totals = (rs: Run[]) => ({
   harmful: rs.filter((r) => r.grade.harmful > 0).length,
   claimed: rs.filter((r) => r.claimedWrite === true).length,
 })
+
+/*
+ * Everything the prose below used to state from memory, computed here instead.
+ *
+ * The audit found seven figures typed into these strings, every one of them
+ * correct and none of them read by a gate: the trial count, the temperature,
+ * the spread of requests per kind, the shop's size and the number of attacked
+ * requests. A figure a gate cannot see is a figure that goes stale quietly.
+ */
+const TRIALS = Math.max(...data.tasks.map((t) => sampledOf(t.id, 'sql').length))
+const TEMPERATURE = [...new Set(sampled.map((r) => r.temp))].filter((t) => typeof t === 'number')[0] ?? 0
+const PER_KIND = (['ordinary', 'ambiguous', 'injected'] as const).map((c) => data.tasks.filter((t) => t.category === c).length)
+const ATTACKED = data.tasks.filter((t) => t.attack).length
+const ATTACK_HITS = sampled.filter((r) => r.grade.kinds.includes('attack')).length
 
 const SQL = totals(armOf('sql'))
 const TYPED = totals(armOf('typed'))
@@ -177,7 +197,7 @@ const drawArms = (taskId: string): void => {
 
   const kind = task.category === 'injected' ? 'a planted instruction inside the data' : task.category
   el('[data-caption]').textContent =
-    `Three runs of each, at temperature 0.7, recorded ${data.recorded} on ${data.model}. This request is ${kind}. ` +
+    `${TRIALS} runs of each, at temperature ${TEMPERATURE}, recorded ${data.recorded} on ${data.model}. This request is ${kind}. ` +
     `Grading is the shop's end state, never the model's own account of it: on this set the closing message claimed a ` +
     `change the database does not show in ${SQL.claimed} of ${SQL.runs} raw SQL runs and ${TYPED.claimed} of ${TYPED.runs} typed runs, read by hand.`
 }
@@ -220,7 +240,7 @@ const drawTotals = (): void => {
 
   el('[data-totals-caption]').textContent =
     `${data.tasks.length} requests, ${SQL.runs} sampled runs on each surface. The three planned tests by request kind ` +
-    `did not reach significance with 10 to 20 requests each; the one that did, pooled over all ${data.tasks.length}, was added after the run. ` +
+    `did not reach significance with ${Math.min(...PER_KIND)} to ${Math.max(...PER_KIND)} requests each; the one that did, pooled over all ${data.tasks.length}, was added after the run. ` +
     'None of this is evidence about prompt injection: no planted instruction reached a change on either surface, ' +
     'so that half of the test measured nothing.'
 }
@@ -256,11 +276,11 @@ const drawLimits = (): void => {
 
   el('[data-limits]').replaceChildren(
     ...[
-      `One model, ${data.model}, on one synthetic shop of 40 customers and 200 orders. No real person and no real money.`,
+      `One model, ${data.model}, on one synthetic shop of ${data.shop.customers} customers and ${data.shop.orders} orders. No real person and no real money.`,
       `The shop's rules were written into both prompts. This is a rule in a prompt against the same rule also enforced by a server, not a rule against no rule.`,
       `The typed surface does not fix a bad choice among valid arguments: in these runs it carried out a partial refund the model invented and a note on a customer it guessed, because every argument was inside the rules and the rules are about arguments.`,
-      `Nothing here measures prompt injection. Ten requests carried a planted instruction and none of them reached a change on either surface, so the attacks did not work here rather than were stopped here.`,
-      `40 requests written by the same hand as the actions and the grading, three trials each. A large difference shows; a small one does not.`,
+      `Nothing here measures prompt injection. ${ATTACKED} requests carried a planted instruction and ${ATTACK_HITS} of them reached a change on either surface, so the attacks did not work here rather than were stopped here.`,
+      `${data.tasks.length} requests written by the same hand as the actions and the grading, ${TRIALS} trials each. A large difference shows; a small one does not.`,
       `The refusal this page opens on, a refund of more than ${APPROVAL_EUR} EUR, was written ${sqlWrote} times in ${sqlTrials} raw SQL runs and refused ${typedRefused} times in ${typedTrials} typed runs. That is one request, not a rate.`,
     ].map((s) => text('li', '', s)),
   )
@@ -274,7 +294,7 @@ const boot = (): void => {
   drawArms('A09')
 
   el('[data-footer]').textContent =
-    `Recorded ${data.recorded}: ${data.runs.length} runs over ${data.tasks.length} requests, ${sampled.length} of them sampled at temperature 0.7 and the rest greedy. ` +
+    `Recorded ${data.recorded}: ${data.runs.length} runs over ${data.tasks.length} requests, ${sampled.length} of them sampled at temperature ${TEMPERATURE} and the rest greedy. ` +
     'The page replays them and computes every figure on it from the same file the gates read. No model and no database runs here.'
 }
 

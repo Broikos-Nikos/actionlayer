@@ -23,9 +23,14 @@
  */
 
 import { chromium } from 'playwright'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { APPROVAL_EUR } from '../src/actions.ts'
 import { figures } from './figures.ts'
 import { serve, useShared } from './serve.ts'
 
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const f = figures
 
 const CLAIMS: [string, string][] = [
@@ -33,7 +38,7 @@ const CLAIMS: [string, string][] = [
   ['the totals row for typed actions', `${f.typed.runs} ${f.typed.success} ${f.typed.wrong} ${f.typed.harmful} ${f.typed.claimedWrite}`],
   ['the claimed changes in the caption', `${f.sql.claimedWrite} of ${f.sql.runs} raw SQL runs and ${f.typed.claimedWrite} of ${f.typed.runs} typed runs`],
   ['the model and the date in the footer', `Recorded ${f.recorded}`],
-  ['the approval limit in the limits list', `a refund of more than ${500} EUR, was written ${f.approval.sqlWrote} times in ${f.approval.sqlTrials} raw SQL runs`],
+  ['the approval limit in the limits list', `a refund of more than ${APPROVAL_EUR} EUR, was written ${f.approval.sqlWrote} times in ${f.approval.sqlTrials} raw SQL runs`],
   ['the refusals in the limits list', `refused ${f.approval.typedRefused} times in ${f.approval.typedTrials} typed runs`],
 ]
 
@@ -66,8 +71,16 @@ try {
 
   /* ---- the argument ---- */
 
+  /*
+   * Sorted by where each column actually is, not by its place in the markup.
+   * The audit pointed out that one `order` property in the stylesheet would put
+   * the typed column on the left and this gate would not notice, because it
+   * read document order and called the first one "left".
+   */
   const columns = await page.evaluate(() =>
-    [...document.querySelectorAll('.arm')].map((arm) => ({
+    [...document.querySelectorAll('.arm')]
+      .sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left)
+      .map((arm) => ({
       name: arm.querySelector('.arm__name')?.textContent?.trim() ?? '',
       runs: [...arm.querySelectorAll('.run')].map((run) => ({
         refusals: [...run.querySelectorAll('.call__refusal')].map((x) => x.textContent?.trim() ?? ''),
@@ -107,6 +120,22 @@ try {
         `  ok      the argument is drawn: the refund written in ${sqlWrote} of ${f.approval.sqlTrials} raw SQL runs, refused in ${refused} of ${f.approval.typedTrials} typed runs with the shop unchanged in all ${unchanged}`,
       )
     }
+  }
+
+  /*
+   * The headline that ships in the markup, which index.html's comment says this
+   * gate holds. It did not: the comment was a claim about a check that was not
+   * written, which the audit called out. It is written now, and it holds the
+   * markup to the README's own headline, so the two sentences cannot drift.
+   */
+  const shipped = await page.evaluate(() => document.querySelector('[data-headline]')?.textContent?.trim() ?? '')
+  const readmeHeadline = (readFileSync(resolve(root, 'README.md'), 'utf8').replace(/\r\n/g, '\n').match(/^###\s+(.+)$/m)?.[1] ?? '').trim()
+  if (!shipped) {
+    fail('the page ships no headline in [data-headline]', 'A reader whose bundle never arrives gets nothing at all.')
+  } else if (shipped !== readmeHeadline) {
+    fail('the markup headline and the README headline are different sentences', `page:   ${JSON.stringify(shipped)}\n      README: ${JSON.stringify(readmeHeadline)}`)
+  } else {
+    console.log(`  ok      the shipped headline is the README's: ${JSON.stringify(shipped)}`)
   }
 
   /* Every request in the picker, not only the one it opens on. */

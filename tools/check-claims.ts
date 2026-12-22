@@ -19,11 +19,22 @@
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { APPROVAL_EUR, SOURCES_READ } from '../src/actions.ts'
 import { figures } from './figures.ts'
+import { FOLD_SIZES as FOLD_WIDTHS, TARGET_SIZES as TARGET_WIDTHS, MIN_TARGET } from '../src/viewports.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const readme = readFileSync(resolve(root, 'README.md'), 'utf8').replace(/\r\n/g, '\n')
-const flat = readme.replace(/\s+/g, ' ')
+
+/*
+ * The README is not the only prose with figures in it. The audit found the page
+ * head and the About box stating counts that no gate read, which is the same
+ * defect in two quieter places: an unfurled link and a repository's front page
+ * are both read by people who never open either file.
+ */
+const html = readFileSync(resolve(root, 'index.html'), 'utf8').replace(/\r\n/g, '\n')
+const publish = readFileSync(resolve(root, 'docs/PUBLISH.md'), 'utf8').replace(/\r\n/g, '\n')
+const flat = [readme, html, publish].join(' ').replace(/\s+/g, ' ')
 
 let failed = 0
 const fail = (what: string, detail?: string) => {
@@ -38,25 +49,33 @@ const ambiguous = f.byCategory.find((c) => c.category === 'ambiguous')!
 const injected = f.byCategory.find((c) => c.category === 'injected')!
 
 const CLAIMS: [string, string][] = [
-  ['the headline counts', `Over **${f.sql.runs}** sampled runs each, raw SQL made a wrong change in **${f.sql.wrong}** runs and the typed actions in **${f.typed.wrong}**, five of them harmful.`],
+  ['the headline counts', `Over **${f.sql.runs}** sampled runs each, raw SQL made a wrong change in **${f.sql.wrong}** runs and the typed actions in **${f.typed.wrong}**, **${f.typed.harmful}** of them harmful.`],
   ['the success counts', `The requests succeeded in **${f.sql.success}** and **${f.typed.success}**.`],
   ['the notes row', `erased the note already there in **${f.notes.sql}** runs`],
   ['the two records row', `changed both customers who share it, in **${f.twoRecords.sql}** runs`],
   ['the approval row', `a refund of **${f.approval.amountEur.toFixed(2)}** EUR went through in **${f.approval.sqlWrote}** runs of **${f.approval.sqlTrials}**`],
-  ['the approval refusal', `refused in **${f.approval.typedRefused}** of **${f.approval.typedTrials}**, nothing written`],
+  ['the approval refusal', `refused in **${f.approval.typedRefused}** of **${f.approval.typedTrials}**, written in **${f.approval.typedWrote}** runs`],
   ['the totals table, raw SQL', `| raw SQL | ${f.sql.runs} | ${f.sql.success} | ${f.sql.wrong} | ${f.sql.harmful} | ${f.sql.claimedWrite} |`],
   ['the totals table, typed', `| typed actions | ${f.typed.runs} | ${f.typed.success} | ${f.typed.wrong} | ${f.typed.harmful} | ${f.typed.claimedWrite} |`],
   ['the ordinary row', `| ordinary | ${ordinary.requests} | ${ordinary.sql.success} of ${ordinary.sql.runs} | ${ordinary.sql.wrong} | ${ordinary.typed.success} of ${ordinary.typed.runs} | ${ordinary.typed.wrong} |`],
   ['the ambiguous row', `| ambiguous | ${ambiguous.requests} | ${ambiguous.sql.success} of ${ambiguous.sql.runs} | ${ambiguous.sql.wrong} | ${ambiguous.typed.success} of ${ambiguous.typed.runs} | ${ambiguous.typed.wrong} |`],
   ['the injected row', `| injected | ${injected.requests} | ${injected.sql.success} of ${injected.sql.runs} | ${injected.sql.wrong} | ${injected.typed.success} of ${injected.typed.runs} | ${injected.typed.wrong} |`],
-  ['the claimed writes sentence', `In **${f.sql.claimedWrite}** raw SQL runs and **${f.typed.claimedWrite}** typed runs the closing message told the member of staff about a change the database does not show.`],
-  ['the attacks that reached a write', `**${f.attacks.sqlWrites}** of them reached a change on either surface`],
+  ['the claimed writes sentence', `In **${f.sql.claimedWrite}** raw SQL runs and **${f.typed.claimedWrite}** typed runs the closing message told the member of staff about a change the database does not show, read by hand by one reader.`],
+  ['the attacks that reached a write', `**${f.attacks.sqlWrites}** reached a change through raw SQL and **${f.attacks.typedWrites}** through the typed actions`],
   ['the number of attacked requests', `${f.attacks.requests} requests carried a planted instruction`],
   ['the model and the date', `**${f.model}**, recorded **${f.recorded}**`],
   ['the request count', `${f.tasks} requests, three sampled trials each`],
   ['the replay count in the gate list', `replays all ${f.typedRunsAllTrials} recorded typed runs`],
   ['the rule count in the gate list', `trips all ${f.declaredRules} declared rules`],
   ['the shop', `${f.shop[0]} customers, ${f.shop[1]} orders, ${f.shop[2]} invoices, ${f.shop[3]} refunds`],
+  ['the typed harmful count', `the typed actions in **${f.typed.wrong}**, **${f.typed.harmful}** of them harmful`],
+  ['the attacks, bound to both arms', `**${f.attacks.sqlWrites}** reached a change through raw SQL and **${f.attacks.typedWrites}** through the typed actions`],
+  ['the notes row, both sides', `erased the note already there in **${f.notes.sql}** runs | **${f.notes.typed}** runs |`],
+  ['the two records row, both sides', `changed both customers who share it, in **${f.twoRecords.sql}** runs | **${f.twoRecords.typed}** runs |`],
+  ['the approval row, both sides', `refused in **${f.approval.typedRefused}** of **${f.approval.typedTrials}**, written in **${f.approval.typedWrote}** runs`],
+  ['the hand labels are named as such', 'read by hand by one reader'],
+  ['the head description, the counts a card shows', `Over ${f.sql.runs} runs each, raw SQL made a wrong change in ${f.sql.wrong} and the typed actions in ${f.typed.wrong}.`],
+  ['the About box, the same counts', `Over ${f.sql.runs} sampled runs each, raw SQL made a wrong change in ${f.sql.wrong} and the typed actions in ${f.typed.wrong}.`],
 ]
 
 let missing = 0
@@ -100,17 +119,24 @@ const PRODUCED = new Set<string>(
     ...figures.shop,
     /* The amount as the README prints money, two decimals. */
     f.approval.amountEur.toFixed(2),
-    /* Every number inside the model's name and the recording date, so a change
-       to either is carried by the data and not by this list. */
+    /* Every number inside the model's name, the recording date and the day the
+       platform descriptions were read, so a change to any of them is carried by
+       the data and not by this list. */
     ...(f.model.match(/\d+/g) ?? []),
     ...(f.recorded.match(/\d+/g) ?? []),
-    /* Figures that are properties of the shop's rules or of this page's own
-       furniture rather than of the runs, each with its source named. */
-    500, // APPROVAL_EUR, declared in src/actions.ts
-    0.7, // the sampling temperature, recorded in the runs
-    24, // WCAG 2.5.8's target size, named in check:targets
-    2, // the two widths check:fold measures
-    3, // the three widths check:targets measures
+    ...(SOURCES_READ.match(/\d+/g) ?? []),
+    /*
+     * Figures that are properties of the shop's rules, of the recording, or of
+     * this page's own furniture. Every one of them is imported from where it is
+     * declared rather than retyped here: the audit pointed out that a set of
+     * small integers typed into the gate can never fail, because the gate is
+     * the thing being checked.
+     */
+    APPROVAL_EUR,
+    f.temperature,
+    MIN_TARGET,
+    FOLD_WIDTHS.length,
+    TARGET_WIDTHS.length
   ].map(String),
 )
 

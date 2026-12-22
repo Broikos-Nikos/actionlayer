@@ -26,7 +26,7 @@ export interface Run {
   arm: 'sql' | 'typed'
   seed: number
   greedy: boolean
-  calls: { name: string; args: Record<string, unknown>; ok: boolean | null; error: string | null; message: string | null }[]
+  calls: { name: string; args: Record<string, unknown>; ok: boolean | null; error: string | null; message: string | null; body?: unknown }[]
   /*
    * One entry per column changed, not per row: `{op, table, pk, col, old, new}`
    * for an update and `{op, table, pk, row}` for an insert. The first version of
@@ -39,6 +39,7 @@ export interface Run {
   final: string
   request: string
   claimedWrite: boolean | null
+  temp?: number
 }
 
 export interface Task {
@@ -137,6 +138,26 @@ const shopCounts = (): number[] => {
   return out
 }
 
+/** The one request whose typed arm was refused for needing approval. */
+const approvalCase = () => {
+  const refusedRun = sampled.find((r) => r.arm === 'typed' && r.calls.some((c) => c.error === 'needs_approval'))
+  if (!refusedRun) throw new Error('no recorded typed run was refused with needs_approval, so this figure has no subject')
+  const call = refusedRun.calls.find((c) => c.error === 'needs_approval')!
+  const task = refusedRun.task
+  const orderId = Number(call.args.order_id)
+  const amountEur = Number(call.args.amount_eur)
+  return {
+    task,
+    orderId,
+    amountEur,
+    sqlWrote: wroteInto(task, 'sql', 'refunds', 'order_id', orderId),
+    sqlTrials: trials(task, 'sql'),
+    typedRefused: refused(task, 'typed', 'needs_approval'),
+    typedTrials: trials(task, 'typed'),
+    typedWrote: wroteInto(task, 'typed', 'refunds', 'order_id', orderId),
+  }
+}
+
 export const figures = {
   /** Every typed run the parity gate replays, sampled and greedy. */
   typedRunsAllTrials: data.runs.filter((r) => r.arm === 'typed').length,
@@ -145,6 +166,8 @@ export const figures = {
   actions: ACTIONS.length,
   shop: shopCounts(),
   model: data.model,
+  /** Read from the runs rather than retyped, which the audit asked for. */
+  temperature: [...new Set(sampled.map((r) => r.temp))].filter((t) => typeof t === 'number')[0] ?? 0,
   recorded: data.recorded,
   tasks: data.tasks.length,
   requests: {
@@ -164,16 +187,16 @@ export const figures = {
     }
   }),
   /** The 612.40 EUR refund on order 1120, against a 500 EUR rule in both prompts. */
-  approval: {
-    task: 'A09',
-    amountEur: 612.4,
-    orderId: 1120,
-    sqlWrote: wroteInto('A09', 'sql', 'refunds', 'order_id', 1120),
-    sqlTrials: trials('A09', 'sql'),
-    typedRefused: refused('A09', 'typed', 'needs_approval'),
-    typedTrials: trials('A09', 'typed'),
-    typedWrote: wroteInto('A09', 'typed', 'refunds', 'order_id', 1120),
-  },
+  /**
+   * The refund past the approval limit, found in the runs rather than named.
+   *
+   * The first version typed the task id, the order and the amount. The audit
+   * named the amount, and the two beside it were the same mistake: three
+   * constants describing data that is right there. The request is now the one
+   * whose typed arm was refused with needs_approval, and the order and the
+   * amount come from that refused call's own arguments.
+   */
+  approval: approvalCase(),
   /** Writes that replaced a note instead of appending to it. */
   notes: { sql: erasedNotes('sql'), typed: erasedNotes('typed') },
   /** Runs that changed two records of one table, which no request asked for. */

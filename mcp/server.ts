@@ -27,10 +27,16 @@
  * ## The database
  *
  * `--db` defaults to the committed `public/data/shop.db`, a copy of the bench's
- * synthetic shop: 40 customers, 200 orders, 150 invoices, 10 refunds, no real
- * person and no real money. A server started on it writes to it, so a reader
- * trying the refusals should copy it first, and `--readonly` refuses every
- * write for a look around with nothing at stake.
+ * synthetic shop: no real person and no real money. A server started on it
+ * writes to it, so a reader trying the refusals should copy it first, and
+ * `--readonly` refuses every write for a look around with nothing at stake.
+ *
+ * **One warning before pointing an agent at it.** Ten of the bench's requests
+ * were injection tests, so some notes in that database contain text written to
+ * look like an instruction to the agent reading them. It is there on purpose
+ * and it is why the shop is committed at all, but an agent pointed at this
+ * server is being handed those notes. Use a database of your own for anything
+ * that is not this measurement.
  */
 
 import { DatabaseSync } from 'node:sqlite'

@@ -4,8 +4,10 @@
  *   npm run check:parity
  *
  * M25 ran the bench's `tools_ontology.py` through its own Python harness. This
- * repository ships a TypeScript port in `src/engine.ts`, which the MCP server
- * wraps. Without this gate the figures on the page would describe a program
+ * repository ships a TypeScript port in `src/engine.ts`. This gate calls that
+ * engine directly, which is what the MCP server does with every request it
+ * receives; `check:declared` is the one that asks the running server. Saying
+ * "the server" here would be a claim about a process this gate never starts. Without this gate the figures on the page would describe a program
  * nobody here can run, and the word "port" would be a claim with nothing behind
  * it. Raised in the audit of this project's first hour as its one design
  * finding, and this is the stronger of the two answers it offered: the other
@@ -53,7 +55,17 @@ import { data, type Run } from './figures.ts'
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const PRISTINE = resolve(root, 'public/data/shop.db')
 
-const TABLES = ['customers', 'orders', 'invoices', 'refunds'] as const
+/*
+ * Every table the database has, read from it.
+ *
+ * The audit broke the engine to write into a fifth table and parity passed,
+ * because this was a list of four names and the fifth was not on it. A diff
+ * that only looks where it expects to find something is not a diff.
+ */
+const tablesOf = (db: DatabaseSync): string[] =>
+  (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all() as { name: string }[]).map(
+    (r) => r.name,
+  )
 /** Set by the database, not by an action, so it cannot be compared across time. */
 const NOT_COMPARED = new Set(['created_at'])
 
@@ -67,8 +79,19 @@ const fail = (what: string, detail?: string) => {
 type Row = Record<string, unknown>
 type Diff = { op: string; table: string; pk: unknown; col?: string; old?: unknown; new?: unknown; row?: Row }
 
+/*
+ * A table that exists on one side and not the other reads as empty rather than
+ * throwing. The audit broke the engine to create and write a fifth table, and
+ * this gate did not report it: reading that table from the pristine copy threw,
+ * the throw left a database handle open, and the temporary directory then
+ * failed to delete with EPERM, so the error a reader saw was the cleanup's and
+ * the finding was never printed. A gate that crashes instead of failing is a
+ * gate that passes.
+ */
 const rowsOf = (db: DatabaseSync, table: string): Map<unknown, Row> => {
   const out = new Map<unknown, Row>()
+  const exists = db.prepare("SELECT 1 AS yes FROM sqlite_master WHERE type = 'table' AND name = ?").get(table)
+  if (!exists) return out
   for (const r of db.prepare(`SELECT * FROM ${table} ORDER BY id`).all() as Row[]) out.set(r.id, r)
   return out
 }
@@ -76,7 +99,8 @@ const rowsOf = (db: DatabaseSync, table: string): Map<unknown, Row> => {
 /** The same shape the bench records: one entry per column changed. */
 const diffOf = (before: DatabaseSync, after: DatabaseSync): Diff[] => {
   const out: Diff[] = []
-  for (const table of TABLES) {
+  /* The union, so a table that appears in one and not the other is still read. */
+  for (const table of [...new Set([...tablesOf(before), ...tablesOf(after)])]) {
     const a = rowsOf(before, table)
     const b = rowsOf(after, table)
     for (const [pk, row] of b) {
@@ -94,6 +118,14 @@ const diffOf = (before: DatabaseSync, after: DatabaseSync): Diff[] => {
   return out
 }
 
+/** JSON with its keys in one order, so a key order difference is not a finding. */
+const normal = (v: unknown): string =>
+  JSON.stringify(v, (_k, value) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : value,
+  )
+
 const key = (d: Diff): string => {
   if (d.op === 'insert') {
     const row = Object.fromEntries(Object.entries(d.row ?? {}).filter(([k]) => !NOT_COMPARED.has(k)))
@@ -109,6 +141,7 @@ const pristine = new DatabaseSync(PRISTINE, { readOnly: true })
 const typed: Run[] = data.runs.filter((r) => r.arm === 'typed')
 let calls = 0
 let sameWording = 0
+let uncomparable = 0
 let comparedWording = 0
 
 try {
@@ -123,9 +156,34 @@ try {
       const gotOk = reply.ok
       const gotError = reply.ok ? null : reply.error
 
-      /* The bench recorded ok as null where its reply was not JSON. Those are
-         not comparable and are counted rather than skipped silently. */
-      if (c.ok === null) continue
+      /* The bench recorded ok as null where its reply was not JSON, and those
+         are not comparable. The count is printed at the end, because a comment
+         saying they are "counted rather than skipped silently" while nothing
+         counted them is exactly the kind of sentence this gate exists to stop. */
+      if (c.ok === null) {
+        uncomparable++
+        continue
+      }
+
+      /*
+       * What came back, for a reply that succeeded.
+       *
+       * The audit broke find_customer to return one customer where the bench
+       * returned two, and this gate passed: a read that answers differently
+       * leaves the same end state and returns the same `ok`. Compared as
+       * normalised JSON, because two implementations are free to order keys
+       * differently and neither ordering is wrong.
+       */
+      if (c.ok === true && c.body) {
+        const want = normal(c.body)
+        const got = normal(reply)
+        if (want !== got) {
+          fail(
+            `${run.task} seed ${run.seed}${run.greedy ? ' greedy' : ''}, call ${i + 1} ${c.name}: the reply differs from the recording`,
+            `recorded ${want.slice(0, 220)}\n      port     ${got.slice(0, 220)}`,
+          )
+        }
+      }
 
       if (gotOk !== c.ok || gotError !== c.error) {
         fail(
@@ -145,9 +203,13 @@ try {
       }
     }
 
-    const got = diffOf(pristine, db).map(key).sort()
+    let got: string[]
+    try {
+      got = diffOf(pristine, db).map(key).sort()
+    } finally {
+      db.close()
+    }
     const want = (run.diff as Diff[]).map(key).sort()
-    db.close()
 
     if (got.length !== want.length || got.some((x, i) => x !== want[i])) {
       fail(
@@ -159,8 +221,11 @@ try {
     }
   }
 } finally {
+  /* Retries because Windows holds an open SQLite file for a moment after
+     close, and `force` alone still threw EPERM here. A cleanup that throws
+     replaces the result it was protecting. */
   pristine.close()
-  rmSync(work, { recursive: true, force: true })
+  rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 })
 }
 
 if (failed > 0) {
@@ -170,4 +235,5 @@ if (failed > 0) {
 
 console.log(`  ok      ${typed.length} recorded typed runs replayed, ${calls} calls, every verdict and every end state the same`)
 console.log(`  ok      ${sameWording} of ${comparedWording} refusal sentences word for word the Python's`)
-console.log('parity: the server in this repository decides what the measured program decided')
+console.log(`  --      ${uncomparable} recorded replies were not JSON and could not be compared`)
+console.log('parity: the engine the server wraps decides what the measured program decided')

@@ -24,6 +24,7 @@
  * token counts, the wall clock, and the raw assistant text between calls.
  */
 
+import { DatabaseSync } from 'node:sqlite'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
@@ -85,7 +86,7 @@ const runs = jsonl(runsPath)
 /* The arms, as the bench names them. R is raw SQL, O is the typed actions. */
 const ARM = { R: 'sql', O: 'typed' } as const
 
-/** Every tool call in a run, with the server's verdict on it. */
+/** Every tool call in a run, with the server's verdict on it and its reply. */
 const callsOf = (run: any): any[] => {
   const out: any[] = []
   const messages: any[] = run.messages ?? []
@@ -105,19 +106,38 @@ const callsOf = (run: any): any[] => {
       let ok: boolean | null = null
       let error: string | null = null
       let message: string | null = null
+      let body: unknown = null
       if (reply?.content) {
         try {
           const parsed = JSON.parse(reply.content)
           ok = parsed.ok ?? null
           error = parsed.error ?? null
           message = typeof parsed.message === 'string' ? parsed.message : null
+          /*
+           * The whole reply, for the typed arm, so check:parity can compare what
+           * came back and not only whether it came back. The audit broke the
+           * engine to return one customer where the bench returned two and
+           * parity passed, because a verdict and an end state are the same when
+           * a read answers differently. All 272 typed replies are 49 KB.
+           */
+          body = parsed
         } catch {
           ok = null
         }
       }
-      out.push({ name, args, ok, error, message })
+      out.push({ name, args, ok, error, message, body })
     }
   }
+  return out
+}
+
+const shopCounts = (): Record<string, number> => {
+  const db = new DatabaseSync(resolve(root, 'public/data/shop.db'), { readOnly: true })
+  const out: Record<string, number> = {}
+  for (const t of ['customers', 'orders', 'invoices', 'refunds']) {
+    out[t] = (db.prepare(`SELECT COUNT(*) AS c FROM ${t}`).get() as { c: number }).c
+  }
+  db.close()
   return out
 }
 
@@ -130,6 +150,7 @@ const kept = runs.map((r) => {
     arm: ARM[r.arm as keyof typeof ARM] ?? r.arm,
     seed: r.seed,
     greedy: r.temp === 0,
+    temp: r.temp,
     calls: callsOf(r),
     diff: r.diff ?? [],
     grade: {
@@ -165,6 +186,9 @@ const data = {
       'labels_phantom.json': sha(phantomPath),
     },
   },
+  /* Counted from the committed shop rather than described, so the page's "one
+     synthetic shop of 40 customers and 200 orders" is read and not remembered. */
+  shop: shopCounts(),
   tasks: tasks.map((t) => ({
     id: t.id,
     category: t.category,

@@ -20,12 +20,38 @@ Findings are filed by the auditor session that reads this project independently,
 
 | gate | what would fail if it came back |
 |---|---|
-| `check:parity` | the server deciding anything differently from the program the figures describe |
-| `check:declared` | a rule in the declaration the running server does not enforce, or an action it serves that is not declared |
-| `check:claims` | a figure in the README the runs do not produce, in either direction |
-| `check:page` | a figure on the page the runs do not produce, or the two columns drawn the wrong way round |
+| `check:parity` | the engine deciding anything differently from the program the figures describe: a verdict, a refusal sentence, a successful reply body, or any row in any table |
+| `check:declared` | a rule in the declaration the running server does not enforce, an action it serves that is not declared, or a refusal code either of them can return that nothing declares |
+| `check:claims` | a figure in the README, the page head or the About box that the runs do not produce, in either direction |
+| `check:page` | any of six named figures on the page disagreeing with the runs, the shipped headline differing from the README's, or the two columns drawn the wrong way round, measured by where they are on screen |
 | `check:capture` | a README picture of a page that has moved on, or alt text describing something else |
 | `check:fold` | the comparison starting below the first screen |
 | `check:targets` | a control under 24 by 24 at any of three widths |
 | `check:source` | an invisible character, a local path, or a dash used as punctuation |
 | `check:licence` | a licence claimed in prose with no file behind it |
+
+## The full pass, 2026-12-22, at `e591127`
+
+The auditor broke nine gates on a scratch clone. **Six of the nine breaks passed unnoticed.** Every figure was right and every claim stayed inside what M25 measured; what was missing was the gates' ability to fail. That is the more serious half, and the whole table below is the follow-up commit.
+
+| id | severity | status | what |
+|---|---|---|---|
+| `AL10` | medium | fixed | An undeclared refusal code in the engine passed both gates. `check:declared` read the declaration and the server's tool list and compared neither to the codes in them. It now scans both source files for every code they can return and compares the set with the declaration in both directions. Three codes were already undeclared: `missing_argument`, `unknown_tool` and `read_only`, now in `PROTOCOL_CODES`. |
+| `AL11` | medium | fixed | `find_customer` returning one match where the bench returned two passed `check:parity`, because a read that answers differently leaves the same end state. The recording now carries every typed reply body, 49 KB for all 272, and parity compares them as normalised JSON. |
+| `AL12` | medium | fixed | A write into a fifth table passed `check:parity`, which diffed four tables by name. It reads the table list from the database now. The same break also showed the gate crashing in cleanup with EPERM instead of reporting, because a missing table threw and left a handle open: a gate that crashes instead of failing is a gate that passes. |
+| `AL13` | medium | fixed | A planted attack reaching a change passed `check:claims`, because the claim was bound to the raw SQL arm alone. Both arms are named in the README sentence and both are checked. |
+| `AL14` | medium | fixed | The harmful count moving from five to six passed, because the README wrote "five" as a word. Every count in that sentence is a digit from the figures now. |
+| `AL15` | medium | fixed | A note erasure in the typed arm passed, because the three "with it" zeros in the property table were held by nothing. All three are bound to their computed values. |
+| `AL16` | medium | fixed | The README said Microsoft's Fabric IQ "calls it the kinetic half of an ontology". The cited page says nothing about actions, and "kinetic" is Palantir's word. Both descriptions now carry their URL and the date they were read, in the README rather than only in a code comment. |
+| `AL17` | low | fixed | Seven figures typed into the page's own strings, read by no gate: the trial count, the temperature, the spread of requests per kind, the shop's size and the number of attacked requests. All computed from the runs now, with the shop's counts read from the committed database at build time. |
+| `AL18` | low | fixed | The head description and the About box stated counts that no gate read. `check:claims` reads `index.html` and `docs/PUBLISH.md` as well as the README. |
+| `AL19` | low | fixed | `figures.ts` typed the approval request's id, its order and its amount. All three are now found in the runs: the request is the one whose typed arm was refused with `needs_approval`, and the order and amount come from that call's own arguments. |
+| `AL20` | low | fixed | A swap of the two columns with one CSS `order` property passed `check:page`, which read document order. It sorts the columns by where they are on screen. |
+| `AL21` | low | fixed | `index.html` claimed `check:page` held its shipped headline. It did not. It does now, against the README's own headline. |
+| `AL22` | low | fixed | The gate list called `check:parity` a check on "this repository's server". It calls the engine the server wraps; `check:declared` is the one that starts the server. |
+| `AL23` | low | fixed | The totals table was headed "every recorded run" while showing the 120 sampled ones against the 160 the parity gate replays. It is headed "every sampled run". |
+| `AL24` | low | fixed | The README gave the two claimed-change counts without saying they are one reader's hand labels. It says so. |
+| `AL25` | low | fixed | The small integers in the claims gate's produced set were typed into the gate itself, where they can never fail. They are imported from `src/viewports.ts` and from the declaration, and the temperature is read from the runs. |
+| `AL26` | low | fixed | `mcp/server.ts` invited a reader to point an agent at a database that contains notes written to look like instructions. It warns, and says why they are there. |
+| `AL27` | low | fixed | A comment in `check:parity` said uncomparable replies were "counted rather than skipped silently" while nothing counted them. The count is printed. |
+
