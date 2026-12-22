@@ -1,0 +1,43 @@
+{
+  "name": "actionlayer",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && npm run check && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "mcp": "node mcp/server.ts",
+    "figures": "node tools/figures.ts",
+    "build:runs": "node tools/build-runs.ts",
+    "check": "npm run check:source && npm run check:licence && npm run check:parity && npm run check:declared && npm run check:claims",
+    "check:source": "node tools/check-source.ts",
+    "check:licence": "node tools/check-licence.ts",
+    "check:parity": "node tools/check-parity.ts",
+    "check:declared": "node tools/check-declared.ts",
+    "check:claims": "node tools/check-claims.ts",
+    "check:page": "node tools/check-page.ts",
+    "check:fold": "node tools/check-fold.ts",
+    "check:targets": "node tools/check-targets.ts",
+    "check:capture": "node tools/check-capture.ts",
+    "card": "node tools/card.ts",
+    "capture": "node tools/capture.ts",
+    "verify": "node tools/verify.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.13.6",
+    "playwright": "1.61.1",
+    "typescript": "5.9.3",
+    "vite": "8.3.0"
+  },
+  "allowScripts": {
+    "esbuild@0.25.12": true,
+    "esbuild@0.28.2": true,
+    "fsevents": true
+  },
+  "engines": {
+    "node": "24.18.0"
+  }
+}
