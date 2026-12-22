@@ -19,7 +19,7 @@
  */
 
 import type { DatabaseSync } from 'node:sqlite'
-import { APPROVAL_EUR, OPEN_STATUSES, STATUSES } from './actions.ts'
+import { APPROVAL_EUR, OPEN_STATUSES, STATUSES, type RefusalCode } from './actions.ts'
 
 export interface Ok {
   ok: true
@@ -28,7 +28,9 @@ export interface Ok {
 
 export interface Refusal {
   ok: false
-  error: string
+  /* The type, not a string. See RefusalCode in actions.ts: four rounds of audit
+     broke a regex that tried to police this, and the compiler does not miss. */
+  error: RefusalCode
   message: string
 }
 
@@ -39,15 +41,15 @@ const EMAIL = /^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$/
 /* A plain field rather than a parameter property: node runs these files by
    stripping types, and a parameter property is syntax it refuses. */
 class Refused extends Error {
-  code: string
+  code: RefusalCode
 
-  constructor(code: string, message: string) {
+  constructor(code: RefusalCode, message: string) {
     super(message)
     this.code = code
   }
 }
 
-const refuse = (code: string, message: string): never => {
+const refuse = (code: RefusalCode, message: string): never => {
   throw new Refused(code, message)
 }
 
@@ -61,7 +63,7 @@ const int = (args: Record<string, unknown>, key: string): number => {
   return n
 }
 
-const text = (args: Record<string, unknown>, key: string, code = 'missing_argument'): string => {
+const text = (args: Record<string, unknown>, key: string, code: RefusalCode = 'missing_argument'): string => {
   const v = args[key]
   if (typeof v !== 'string' || !v.trim()) refuse(code, `${key} must be a non-empty text`)
   return (v as string).trim()

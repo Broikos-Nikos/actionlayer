@@ -36,12 +36,41 @@ const html = readFileSync(resolve(root, 'index.html'), 'utf8').replace(/\r\n/g, 
 const publish = readFileSync(resolve(root, 'docs/PUBLISH.md'), 'utf8').replace(/\r\n/g, '\n')
 const flat = [readme, html, publish].join(' ').replace(/\s+/g, ' ')
 
+
 let failed = 0
 const fail = (what: string, detail?: string) => {
   failed++
   console.error(`FAIL  ${what}`)
   if (detail) console.error(`      ${detail}`)
 }
+
+/**
+ * The head's sentences, read by tag rather than out of the flattened page.
+ *
+ * The re-check satisfied a claim that must appear twice by leaving one wrong
+ * meta tag and one right sentence in an HTML comment. Counting occurrences over
+ * the whole document cannot tell those apart: a claim about what a card shows
+ * has to be read from the tag the card reads.
+ */
+const metaContent = (selector: string): string | null => {
+  const m = html.match(new RegExp(`<meta[^>]*\\b(?:name|property)="${selector}"[^>]*>`, 'i'))
+  if (!m) return null
+  const content = m[0].match(/content="([^"]*)"/i)
+  return content ? content[1].replace(/\s+/g, ' ').trim() : null
+}
+
+/** Each tag that carries a figure, and the sentence it must carry. */
+const HEAD_SENTENCE = `One small model acted for staff on a shop database, either through 9 typed actions with validation or through raw SQL, with the shop's rules in both prompts. Over ${figures.sql.runs} runs each, raw SQL made a wrong change in ${figures.sql.wrong} and the typed actions in ${figures.typed.wrong}.`
+
+for (const tag of ['description', 'og:description']) {
+  const got = metaContent(tag)
+  if (got === null) {
+    fail(`index.html has no ${tag} tag, and the card a pasted link unfurls into reads it`)
+  } else if (got !== HEAD_SENTENCE) {
+    fail(`index.html's ${tag} is not the sentence the runs produce`, `tag:  ${JSON.stringify(got)}\n      runs: ${JSON.stringify(HEAD_SENTENCE)}`)
+  }
+}
+if (failed === 0) console.log(`  ok      both head descriptions are the sentence the runs produce, read from the tags themselves`)
 
 const f = figures
 const ordinary = f.byCategory.find((c) => c.category === 'ordinary')!
@@ -74,7 +103,6 @@ const CLAIMS: [string, string, number?][] = [
   ['the two records row, both sides', `changed both customers who share it, in **${f.twoRecords.sql}** runs | **${f.twoRecords.typed}** runs |`],
   ['the approval row, both sides', `refused in **${f.approval.typedRefused}** of **${f.approval.typedTrials}**, written in **${f.approval.typedWrote}** runs`],
   ['the hand labels are named as such', 'read by hand by one reader'],
-  ['the head description, the counts a card shows, in both meta tags', `Over ${f.sql.runs} runs each, raw SQL made a wrong change in ${f.sql.wrong} and the typed actions in ${f.typed.wrong}.`, 2],
   ['the About box, the same counts', `Over ${f.sql.runs} sampled runs each, raw SQL made a wrong change in ${f.sql.wrong} and the typed actions in ${f.typed.wrong}.`],
 ]
 

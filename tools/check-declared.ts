@@ -47,7 +47,7 @@ const fail = (what: string, detail?: string) => {
  * the server returns: find_customer returning every match, and a note being
  * appended. Both are tripped below, with a case of their own.
  */
-const NOT_A_CODE = new Set(['every_match', 'append_only'])
+const NOT_A_CODE = new Set<string>(['every_match', 'append_only'])
 
 const work = mkdtempSync(resolve(tmpdir(), 'actionlayer-declared-'))
 const dbPath = resolve(work, 'shop.db')
@@ -133,7 +133,12 @@ const CASES: Record<string, { action: string; args: Record<string, unknown> }> =
  * nothing being undeclared, so a broken scan reads exactly like a clean repo.
  */
 const returnableCodes = (): Set<string> => {
-  const src = readFileSync(resolve(root, 'src/engine.ts'), 'utf8') + readFileSync(resolve(root, 'mcp/server.ts'), 'utf8')
+  /* Normalised, because global core.autocrlf is true on the machine this was
+     written on: a fresh clone arrives CRLF, and a pattern anchored with $ then
+     misses the line it was written for. CI is LF, so this failed only locally,
+     in the preflight, which is the one place a red gate looks like a real
+     finding. */
+  const src = (readFileSync(resolve(root, 'src/engine.ts'), 'utf8') + readFileSync(resolve(root, 'mcp/server.ts'), 'utf8')).replace(/\r\n/g, '\n')
   const codes = new Set<string>()
   /* refuse('code', ...), with or without a newline after the bracket. */
   for (const m of src.matchAll(/refuse\(\s*'([a-z_]+)'/g)) codes.add(m[1])
@@ -173,7 +178,7 @@ const returnableCodes = (): Set<string> => {
    */
   const ALLOWED: [RegExp, string][] = [
     [/^\s*\*/, 'a comment'],
-    [/^\s*error:\s*string$/, "the Refusal type's own field"],
+    [/^\s*error:\s*(string|RefusalCode)$/, "the Refusal type's own field"],
     [/error:\s*e\.code/, 'call() forwarding a code that was already originated'],
     [/const error = \(id: unknown, code: number/, "JSON-RPC's numeric protocol error, which is not a refusal code"],
     [/refuse\(code,/, 'the text helper, which refuses with the code its caller passed as a literal'],
@@ -206,9 +211,9 @@ try {
 
   /* ---- every code that can come back is a code somebody declared ---- */
   const returnable = returnableCodes()
-  const allDeclared = new Set([...ACTIONS.flatMap((a) => a.rules.map((r) => r.code)), ...PROTOCOL_CODES.map((r) => r.code)])
+  const allDeclared = new Set<string>([...ACTIONS.flatMap((a) => a.rules.map((r) => r.code)), ...PROTOCOL_CODES.map((r) => r.code)])
   const undeclared = [...returnable].filter((c) => !allDeclared.has(c)).sort()
-  const neverReturned = [...allDeclared].filter((c) => !returnable.has(c) && !NOT_A_CODE.has(c)).sort()
+  const neverReturned = [...allDeclared].filter((c) => !returnable.has(c) && !NOT_A_CODE.has(c as string)).sort()
   if (undeclared.length > 0) {
     fail(
       `${undeclared.length} code${undeclared.length === 1 ? '' : 's'} the server can return ${undeclared.length === 1 ? 'is' : 'are'} declared nowhere: ${undeclared.join(' ')}`,

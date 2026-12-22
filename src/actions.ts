@@ -90,7 +90,7 @@ export const STATUSES = ['pending', 'paid', 'shipped', 'delivered', 'cancelled']
 
 const id = (name: string, about: string): Arg => ({ name, type: 'integer', required: true, about })
 
-export const ACTIONS: readonly Action[] = [
+export const ACTIONS = [
   {
     name: 'find_customer',
     writes: false,
@@ -211,7 +211,7 @@ export const ACTIONS: readonly Action[] = [
       { code: 'missing_text', says: 'An empty note is refused.', without: 'A note that says nothing, attached to a record, forever.' },
     ],
   },
-] as const
+] as const satisfies readonly Action[]
 
 /**
  * Codes the server can return that belong to no single action.
@@ -223,7 +223,7 @@ export const ACTIONS: readonly Action[] = [
  * files and compared neither to the codes in them, so an undeclared code in
  * the engine passed both gates.
  */
-export const PROTOCOL_CODES: readonly Rule[] = [
+export const PROTOCOL_CODES = [
   {
     code: 'missing_argument',
     says: 'A required argument that was not sent is refused by name.',
@@ -240,6 +240,31 @@ export const PROTOCOL_CODES: readonly Rule[] = [
     without: "A reader looking around is told their refund broke a business rule, which is not why it was refused.",
   },
 ] as const
+
+/**
+ * Every code a refusal may carry, as a type.
+ *
+ * This is the fix for the whole class of finding this file kept producing. Four
+ * rounds of audit broke the gate that compared the engine's codes with this
+ * declaration, each time by writing a code in a shape the scan could not read:
+ * wrapped across lines, in double quotes, as a template literal, held in a
+ * variable, thrown straight through `new Refused`, or taken from an array. Each
+ * fix read one more shape, and the auditor's conclusion was the right one: a
+ * regex will keep losing this.
+ *
+ * So the code is a type. `refuse()`, `Refused` and the reply's `error` field all
+ * take `RefusalCode`, the union is derived from the two declarations below
+ * rather than written out, and `tsc --noEmit` runs in `npm run build` before
+ * any gate does. An undeclared literal is now a compile error, and so is a
+ * plain `string`, whatever syntax it arrives in.
+ *
+ * The scan in `check:declared` stays, because it still answers a different
+ * question: whether a code the declaration promises is one the engine can
+ * actually produce.
+ */
+export type RefusalCode =
+  | (typeof ACTIONS)[number]['rules'][number]['code']
+  | (typeof PROTOCOL_CODES)[number]['code']
 
 export const WRITES = ACTIONS.filter((a) => a.writes)
 export const READS = ACTIONS.filter((a) => !a.writes)

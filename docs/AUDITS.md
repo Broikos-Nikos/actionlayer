@@ -68,3 +68,15 @@ All eighteen fixes held and all six earlier breaks failed. The three attack poin
 | `AL32` | low | fixed | Three more number words typed into prose: the action count in the README, the page head and the About box, and the trial count in the README and in the page's own table caption. All computed. |
 | `AL33` | nit | fixed | "kinetic" was cited to Palantir's core concepts page, which does not use the word. The ontology overview does, and that is what the README cites, with a sentence saying which of the two pages carries it. |
 
+## The re-check of `ecf63d8`
+
+R1 to R6 held and the three syntax breaks failed. The three attack points gave one medium and two low, and the medium ended the whole class.
+
+| id | severity | status | what |
+|---|---|---|---|
+| `AL34` | medium | fixed | The four allowed shapes could still hide a code three ways: `throw new Refused('needs_review', ...)` straight in an action, since only lines containing `refuse(` or `error:` were read and `call()` forwards through the allowed `error: e.code`; a variable refusal on the line before a literal one, which the two line window excused; and `refuse(code, ...)` with the code taken from an array, since that shape was allowed anywhere rather than only in the helper. The auditor's conclusion was right: a regex will keep losing this. `RefusalCode` is now a type, derived from the two declarations rather than written out, and used by `refuse()`, `Refused` and the reply's `error` field. `tsc --noEmit` runs first in `npm run build`, so an undeclared literal or a plain `string` is a compile error in any syntax. Both shapes the regex missed now fail to compile. The scan stays, because it answers the other direction: whether a declared code is one the engine can produce. |
+| `AL35` | low | fixed | On this machine global `core.autocrlf` is true, so a fresh clone is CRLF and a pattern anchored with `$` missed the line it was written for. CI is LF and green; only the local fresh clone preflight went red, which is the one place a red gate looks like a real finding. The scan normalises line endings. |
+| `AL36` | low | fixed | A claim's occurrence count could be met by one wrong tag and one right sentence placed elsewhere, such as an HTML comment, because the count ran over the flattened documents. The two head sentences are now read from their own meta tags by name and compared whole. |
+
+The auditor also confirmed rowid keying masks nothing, since all four tables key on `id INTEGER PRIMARY KEY`, and noted one open nit: a dropped column would be invisible, because the diff walks the columns the after row has.
+
