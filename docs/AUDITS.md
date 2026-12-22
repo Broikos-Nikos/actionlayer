@@ -80,3 +80,14 @@ R1 to R6 held and the three syntax breaks failed. The three attack points gave o
 
 The auditor also confirmed rowid keying masks nothing, since all four tables key on `id INTEGER PRIMARY KEY`, and noted one open nit: a dropped column would be invisible, because the diff walks the columns the after row has.
 
+## The re-check of `2e98753`
+
+S1 to S3 held, a CRLF fresh clone passed everything, and the auditor confirmed the type and the scan cover each other: a cast past the type is caught by the scan's syntax rule, so both stay. Two left, both fixed.
+
+| id | severity | status | what |
+|---|---|---|---|
+| `AL38` | low | fixed | `mcp/server.ts` was never type-checked, because `tsconfig.json` included only `src` and `tools`. Its `read_only` reply was a bare object literal, so the `RefusalCode` guarantee stopped at the engine's door and this one reply could have carried any code. `mcp` is in `include` now and the reply is typed as the engine's `Reply`. Checking it found a real error on its first run, a property read off a union where not every member has it, which is what a file outside the typechecker for its whole life looks like. |
+| `AL39` | nit | fixed | `RefusalCode` admitted `every_match` and `append_only`, which are promises about a reply rather than codes a refusal carries, so `refuse('every_match', ...)` compiled. The two rules carry `promise: true` in the declaration and the union is derived with them excluded, so `check:declared` reads its own list of promises from the declaration rather than naming them a second time. |
+
+`AL37`, the dropped column, stays open on the auditor's advice: no action removes a column and the bench's own diff could not have recorded one either.
+

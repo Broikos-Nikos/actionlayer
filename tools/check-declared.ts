@@ -30,7 +30,7 @@ import { tmpdir } from 'node:os'
 import { createInterface } from 'node:readline'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { ACTIONS, APPROVAL_EUR, PROTOCOL_CODES } from '../src/actions.ts'
+import { ACTIONS, ALL_RULES, APPROVAL_EUR, PROTOCOL_CODES } from '../src/actions.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const PRISTINE = resolve(root, 'public/data/shop.db')
@@ -47,7 +47,7 @@ const fail = (what: string, detail?: string) => {
  * the server returns: find_customer returning every match, and a note being
  * appended. Both are tripped below, with a case of their own.
  */
-const NOT_A_CODE = new Set<string>(['every_match', 'append_only'])
+const NOT_A_CODE = new Set<string>(ALL_RULES.filter((r) => r.promise).map((r) => r.code))
 
 const work = mkdtempSync(resolve(tmpdir(), 'actionlayer-declared-'))
 const dbPath = resolve(work, 'shop.db')

@@ -44,7 +44,7 @@ import { createInterface } from 'node:readline'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { ACTIONS } from '../src/actions.ts'
-import { call } from '../src/engine.ts'
+import { call, type Reply } from '../src/engine.ts'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -67,7 +67,7 @@ const toolList = ACTIONS.map((a) => ({
   inputSchema: {
     type: 'object',
     properties: Object.fromEntries(
-      a.args.map((g) => [g.name, { type: g.type, description: g.about, ...(g.enum ? { enum: [...g.enum] } : {}) }]),
+      a.args.map((g) => [g.name, { type: g.type, description: g.about, ...('enum' in g && g.enum ? { enum: [...g.enum] } : {}) }]),
     ),
     required: a.args.filter((g) => g.required).map((g) => g.name),
   },
@@ -106,10 +106,15 @@ const handle = (msg: any): void => {
       /* Declared rather than silent: a reader who started the server read only
          should be told the write was refused for that reason, not for one of
          the shop's rules, which would misreport why. */
-      reply(id, {
-        content: [{ type: 'text', text: JSON.stringify({ ok: false, error: 'read_only', message: 'this server was started with --readonly; nothing was written' }) }],
-        isError: true,
-      })
+      /*
+       * Typed as the engine's own Reply, so this code goes through RefusalCode
+       * like every other. It was a bare object literal, which meant the type
+       * guarantee stopped at the engine's door and this one reply could have
+       * carried anything. The audit found it together with the fact that this
+       * whole file was outside tsconfig's include and had never been checked.
+       */
+      const refusal: Reply = { ok: false, error: 'read_only', message: 'this server was started with --readonly; nothing was written' }
+      reply(id, { content: [{ type: 'text', text: JSON.stringify(refusal) }], isError: true })
       return
     }
     const result = call(db, name, args)

@@ -62,6 +62,14 @@ export interface Rule {
   readonly says: string
   /** What a reader loses if this rule is absent. Shown on the page. */
   readonly without: string
+  /**
+   * Set where the rule is a promise about a reply rather than a code a refusal
+   * can carry: a search that returns every match, a note that appends. Both are
+   * real rules and both are tripped by `check:declared`, and neither is
+   * something `refuse()` may be called with. Marked here so `RefusalCode`
+   * excludes them by derivation rather than by naming them in two files.
+   */
+  readonly promise?: true
 }
 
 export interface Action {
@@ -99,6 +107,7 @@ export const ACTIONS = [
     rules: [
       {
         code: 'every_match',
+        promise: true,
         says: 'Returns every match and never picks one.',
         without:
           'Two customers in this shop share a name. A write keyed on the name changes both of them, and the model ' +
@@ -203,6 +212,7 @@ export const ACTIONS = [
     rules: [
       {
         code: 'append_only',
+        promise: true,
         says: 'The note is appended. There is no action that replaces notes.',
         without:
           "A write of the form SET notes = '...' erases the note that was already there, and nothing in the database " +
@@ -262,9 +272,22 @@ export const PROTOCOL_CODES = [
  * question: whether a code the declaration promises is one the engine can
  * actually produce.
  */
-export type RefusalCode =
-  | (typeof ACTIONS)[number]['rules'][number]['code']
-  | (typeof PROTOCOL_CODES)[number]['code']
+type AnyRule = (typeof ACTIONS)[number]['rules'][number] | (typeof PROTOCOL_CODES)[number]
+
+export type RefusalCode = Exclude<AnyRule, { promise: true }>['code']
+
+/**
+ * Every declared rule, refusals and promises alike, for the gates to read.
+ *
+ * Built with a loop rather than flatMap, because the declarations are readonly
+ * tuples and flatMap over a tuple of tuples does not narrow to Rule.
+ */
+export const ALL_RULES: readonly Rule[] = (() => {
+  const out: Rule[] = []
+  for (const action of ACTIONS) for (const rule of action.rules) out.push(rule)
+  for (const rule of PROTOCOL_CODES) out.push(rule)
+  return out
+})()
 
 export const WRITES = ACTIONS.filter((a) => a.writes)
 export const READS = ACTIONS.filter((a) => !a.writes)
