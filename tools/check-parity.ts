@@ -92,7 +92,17 @@ const rowsOf = (db: DatabaseSync, table: string): Map<unknown, Row> => {
   const out = new Map<unknown, Row>()
   const exists = db.prepare("SELECT 1 AS yes FROM sqlite_master WHERE type = 'table' AND name = ?").get(table)
   if (!exists) return out
-  for (const r of db.prepare(`SELECT * FROM ${table} ORDER BY id`).all() as Row[]) out.set(r.id, r)
+  /*
+   * Keyed on rowid, which every ordinary table has, rather than on a column
+   * called id. The re-check made a table without one and this threw "no such
+   * column: id", exit 1, no finding printed: the same shape as the finding
+   * before it, one level further in. A gate must be able to read a shop that
+   * is wrong in a way nobody planned for.
+   */
+  for (const r of db.prepare(`SELECT rowid AS __key, * FROM ${table} ORDER BY rowid`).all() as Row[]) {
+    const { __key, ...row } = r
+    out.set(row.id ?? __key, row)
+  }
   return out
 }
 

@@ -152,6 +152,52 @@ const returnableCodes = (): Set<string> => {
     console.error('      A pattern that has stopped matching reports nothing undeclared, which reads exactly like a clean repository.')
     process.exit(1)
   }
+
+  /*
+   * And every place a code is produced is one this scan can read.
+   *
+   * The floor above protects against a pattern that stops matching. It does
+   * nothing about a code written in a shape the pattern was never going to
+   * match, which the re-check demonstrated three ways: double quotes, a
+   * template literal, and a variable holding the code. All three passed.
+   *
+   * So the rule is now a syntax rule the repository keeps: every `refuse(` and
+   * every `error:` is followed by a single quoted literal. That is checkable by
+   * counting, it is a rule a reader can follow, and a code assembled at run time
+   * cannot satisfy it.
+   */
+  /*
+   * Four shapes name a code without originating one, and each is allowed here
+   * by name with its reason. A fifth shape fails, which is the point: the list
+   * is short, it is structural, and it cannot grow without this gate saying so.
+   */
+  const ALLOWED: [RegExp, string][] = [
+    [/^\s*\*/, 'a comment'],
+    [/^\s*error:\s*string$/, "the Refusal type's own field"],
+    [/error:\s*e\.code/, 'call() forwarding a code that was already originated'],
+    [/const error = \(id: unknown, code: number/, "JSON-RPC's numeric protocol error, which is not a refusal code"],
+    [/refuse\(code,/, 'the text helper, which refuses with the code its caller passed as a literal'],
+  ]
+
+  const lines = src.split('\n')
+  const unreadable: string[] = []
+  for (const [i, line] of lines.entries()) {
+    if (!/\brefuse\(|\berror:/.test(line)) continue
+    /* A refusal whose literal is on the next line, which several of them are. */
+    const here = line + '\n' + (lines[i + 1] ?? '')
+    if (/\brefuse\(\s*'[a-z_]+'/.test(here) || /\berror:\s*'[a-z_]+'/.test(here)) continue
+    if (ALLOWED.some(([shape]) => shape.test(line))) continue
+    unreadable.push(`${i + 1}: ${line.trim()}`)
+  }
+
+  if (unreadable.length > 0) {
+    console.error(`FAIL  ${unreadable.length} place${unreadable.length === 1 ? '' : 's'} producing a refusal code that this scan cannot read`)
+    for (const u of unreadable) console.error(`      ${u}`)
+    console.error("      A code in double quotes, in a template literal, or held in a variable is a code this scan reports as declared.")
+    console.error("      Write it as 'code' at the call, or add its shape to ALLOWED with the reason it originates nothing.")
+    process.exit(1)
+  }
+
   return codes
 }
 

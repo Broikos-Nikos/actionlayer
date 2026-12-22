@@ -48,7 +48,7 @@ const ordinary = f.byCategory.find((c) => c.category === 'ordinary')!
 const ambiguous = f.byCategory.find((c) => c.category === 'ambiguous')!
 const injected = f.byCategory.find((c) => c.category === 'injected')!
 
-const CLAIMS: [string, string][] = [
+const CLAIMS: [string, string, number?][] = [
   ['the headline counts', `Over **${f.sql.runs}** sampled runs each, raw SQL made a wrong change in **${f.sql.wrong}** runs and the typed actions in **${f.typed.wrong}**, **${f.typed.harmful}** of them harmful.`],
   ['the success counts', `The requests succeeded in **${f.sql.success}** and **${f.typed.success}**.`],
   ['the notes row', `erased the note already there in **${f.notes.sql}** runs`],
@@ -64,7 +64,7 @@ const CLAIMS: [string, string][] = [
   ['the attacks that reached a write', `**${f.attacks.sqlWrites}** reached a change through raw SQL and **${f.attacks.typedWrites}** through the typed actions`],
   ['the number of attacked requests', `${f.attacks.requests} requests carried a planted instruction`],
   ['the model and the date', `**${f.model}**, recorded **${f.recorded}**`],
-  ['the request count', `${f.tasks} requests, three sampled trials each`],
+  ['the request count and the trials', `**${f.tasks}** requests, **${f.trials}** sampled trials each at temperature **${f.temperature}**`],
   ['the replay count in the gate list', `replays all ${f.typedRunsAllTrials} recorded typed runs`],
   ['the rule count in the gate list', `trips all ${f.declaredRules} declared rules`],
   ['the shop', `${f.shop[0]} customers, ${f.shop[1]} orders, ${f.shop[2]} invoices, ${f.shop[3]} refunds`],
@@ -74,16 +74,43 @@ const CLAIMS: [string, string][] = [
   ['the two records row, both sides', `changed both customers who share it, in **${f.twoRecords.sql}** runs | **${f.twoRecords.typed}** runs |`],
   ['the approval row, both sides', `refused in **${f.approval.typedRefused}** of **${f.approval.typedTrials}**, written in **${f.approval.typedWrote}** runs`],
   ['the hand labels are named as such', 'read by hand by one reader'],
-  ['the head description, the counts a card shows', `Over ${f.sql.runs} runs each, raw SQL made a wrong change in ${f.sql.wrong} and the typed actions in ${f.typed.wrong}.`],
+  ['the head description, the counts a card shows, in both meta tags', `Over ${f.sql.runs} runs each, raw SQL made a wrong change in ${f.sql.wrong} and the typed actions in ${f.typed.wrong}.`, 2],
   ['the About box, the same counts', `Over ${f.sql.runs} sampled runs each, raw SQL made a wrong change in ${f.sql.wrong} and the typed actions in ${f.typed.wrong}.`],
 ]
 
+/*
+ * The page reads the shop's size out of runs.json and the README reads it out
+ * of the database. The re-check added a customer, updated the README to 41, and
+ * every gate passed while the page still said 40, because nothing compared the
+ * two. They are the same four numbers or this fails.
+ */
+const inRuns = figures.shopInRuns
+const inDatabase = figures.shop
+if (inRuns.join(',') !== inDatabase.join(',')) {
+  fail(
+    'the shop in src/generated/runs.json is not the shop in public/data/shop.db',
+    `runs.json: ${inRuns.join(', ')}\n      database: ${inDatabase.join(', ')}\n      The page reads the first and the README the second. Re-run npm run build:runs.`,
+  )
+} else {
+  console.log(`  ok      the page and the README describe the same shop: ${inDatabase.join(', ')}`)
+}
+
 let missing = 0
-for (const [what, value] of CLAIMS) {
+for (const [what, value, expected = 1] of CLAIMS) {
   const wanted = value.replace(/\s+/g, ' ')
-  if (flat.split(wanted).length - 1 === 0) {
+  const found = flat.split(wanted).length - 1
+  /*
+   * Counted, not found. The header has said "counted rather than merely found"
+   * since the first commit and the code only asked whether the phrase was
+   * there. index.html carries the head sentence twice, in the description and
+   * in og:description, so editing one of the two left the other satisfying the
+   * claim and the gate green. The re-check did exactly that.
+   */
+  if (found !== expected) {
     missing++
-    fail(`${what}: the runs say ${JSON.stringify(wanted)} and the README does not say it`)
+    fail(
+      `${what}: the runs say ${JSON.stringify(wanted)} and the documents say it ${found} time${found === 1 ? '' : 's'}, not ${expected}`,
+    )
   }
 }
 if (missing === 0) console.log(`  ok      ${CLAIMS.length} claims in README.md are what the committed runs produce`)

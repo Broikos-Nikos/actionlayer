@@ -6,7 +6,7 @@ Everything the repository needs to exist on GitHub, written down before the repo
 
 **Description**, 350 characters or fewer, and it carries the figures:
 
-> One small model acted for staff on a shop database, either through nine typed actions with validation or through raw SQL, with the shop's rules written into both prompts. Over 120 sampled runs each, raw SQL made a wrong change in 32 and the typed actions in 8. The page replays every recorded run.
+> One small model acted for staff on a shop database, either through 9 typed actions with validation or through raw SQL, with the shop's rules written into both prompts. Over 120 sampled runs each, raw SQL made a wrong change in 32 and the typed actions in 8. The page replays every recorded run.
 
 **Homepage**: `https://broikos-nikos.github.io/actionlayer/`
 

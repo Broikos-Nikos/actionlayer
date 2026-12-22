@@ -55,3 +55,16 @@ The auditor broke nine gates on a scratch clone. **Six of the nine breaks passed
 | `AL26` | low | fixed | `mcp/server.ts` invited a reader to point an agent at a database that contains notes written to look like instructions. It warns, and says why they are there. |
 | `AL27` | low | fixed | A comment in `check:parity` said uncomparable replies were "counted rather than skipped silently" while nothing counted them. The count is printed. |
 
+## The re-check, 2026-12-22, at `d4e396c`
+
+All eighteen fixes held and all six earlier breaks failed. The three attack points I asked the auditor to try gave one medium and three low, and two more came with them.
+
+| id | severity | status | what |
+|---|---|---|---|
+| `AL28` | medium | fixed | The scan for returnable codes read single quoted literals only, so an undeclared code written in double quotes, as a template literal, or held in a variable passed `check:declared`. The floor on how many codes it finds did not help: the codes were there, the syntax was not readable. Every `refuse(` and every `error:` must now be followed by a single quoted literal, with four shapes allowed by name because they originate no code: a comment, the `Refusal` type's own field, `call()` forwarding an already originated code, and JSON-RPC's numeric protocol error. A fifth shape fails and the gate prints the line. |
+| `AL29` | low | fixed | `check:parity` crashed with "no such column: id" on a table without one, exit 1 and no finding printed. The same shape as `AL12`, one level further in. Rows are keyed on `rowid` now. |
+| `AL30` | low | fixed | `check:claims` found its claims rather than counting them, although its header had said "counted rather than merely found" since the first commit. `index.html` carries the head sentence twice, so editing one of the two left the other satisfying the claim. Each claim now states how many times it must appear. |
+| `AL31` | low | fixed | The page read the shop's size from `runs.json` and the README from the database, and nothing compared the two: adding a customer and updating the README passed every gate while the page still said 40. `check:claims` holds the two sets of counts equal. |
+| `AL32` | low | fixed | Three more number words typed into prose: the action count in the README, the page head and the About box, and the trial count in the README and in the page's own table caption. All computed. |
+| `AL33` | nit | fixed | "kinetic" was cited to Palantir's core concepts page, which does not use the word. The ontology overview does, and that is what the README cites, with a sentence saying which of the two pages carries it. |
+

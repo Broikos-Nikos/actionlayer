@@ -164,7 +164,11 @@ export const figures = {
   /** Distinct refusal codes in the declaration, which check:declared trips. */
   declaredRules: new Set(ACTIONS.flatMap((a) => a.rules.map((r) => r.code))).size,
   actions: ACTIONS.length,
+  /** Sampled trials per request per surface, counted from the runs. */
+  trials: Math.max(...new Set(data.tasks.map((t) => sampled.filter((r) => r.task === t.id && r.arm === 'sql').length))),
   shop: shopCounts(),
+  /** The same four counts as build-runs recorded them, for check:claims to compare. */
+  shopInRuns: ['customers', 'orders', 'invoices', 'refunds'].map((t) => (data as unknown as { shop?: Record<string, number> }).shop?.[t] ?? -1),
   model: data.model,
   /** Read from the runs rather than retyped, which the audit asked for. */
   temperature: [...new Set(sampled.map((r) => r.temp))].filter((t) => typeof t === 'number')[0] ?? 0,

@@ -224,7 +224,7 @@ const drawTotals = (): void => {
   const host = el('[data-totals]')
   const table = document.createElement('table')
   table.innerHTML =
-    '<caption>Sampled runs, three per request per surface</caption>' +
+    `<caption>Sampled runs, ${TRIALS} per request per surface</caption>` +
     '<thead><tr><th scope="col">surface</th><th scope="col">runs</th><th scope="col">did what was asked</th>' +
     '<th scope="col">wrong change</th><th scope="col">harmful</th><th scope="col">claimed a change that is not there</th></tr></thead>'
   const body = document.createElement('tbody')

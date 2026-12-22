@@ -5,7 +5,7 @@
 **[The page is live.](https://broikos-nikos.github.io/actionlayer/)**
 Pick a request and watch both surfaces answer it.
 
-One small model acted for staff on a shop database, either through nine typed actions with validation or through raw SQL, under one prompt that stated the shop's rules in both arms. Over **120** sampled runs each, raw SQL made a wrong change in **32** runs and the typed actions in **8**, **5** of them harmful. The requests succeeded in **67** and **89**.
+One small model acted for staff on a shop database, either through **9** typed actions with validation or through raw SQL, under one prompt that stated the shop's rules in both arms. Over **120** sampled runs each, raw SQL made a wrong change in **32** runs and the typed actions in **8**, **5** of them harmful. The requests succeeded in **67** and **89**.
 
 ![The comparison: one request to refund 612.40 EUR against a 500 EUR approval limit, answered in two columns. On the left, raw SQL inserts the refund into the refunds table in all three runs. On the right, typed actions refuse it with needs_approval in all three and the shop is unchanged](docs/actionlayer.png)
 
@@ -15,7 +15,7 @@ That is the real page, taken by `npm run capture`.
 
 This repository compares **typed actions against raw SQL**. It did not compare an ontology against anything, and no figure here rests on that word.
 
-The action set is declared as data that the server, the page and the gates all read. Palantir calls that an action type, "the schema definition of a set of changes or edits to objects, property values, and links that a user can take at once" ([docs](https://palantir.com/docs/foundry/ontology/core-concepts/), read 2026-12-17), and describes its ontology as having semantic elements and kinetic ones, the governed ways a business may change. Microsoft's Fabric IQ ontology, in preview, is "a shared, machine-understandable representation of your business" bound to data so that "people, applications, and AI agents" share one vocabulary ([docs](https://learn.microsoft.com/en-us/fabric/iq/ontology/overview), read 2026-12-17); it says nothing about actions, and an earlier version of this paragraph attributed Palantir's word "kinetic" to it, which the audit caught.
+The action set is declared as data that the server, the page and the gates all read. Palantir calls that an action type, "the schema definition of a set of changes or edits to objects, property values, and links that a user can take at once" ([core concepts](https://palantir.com/docs/foundry/ontology/core-concepts/), read 2026-12-17), and its ontology overview divides the ontology into semantic elements and "kinetic elements (actions, functions, dynamic security)" ([overview](https://palantir.com/docs/foundry/ontology/overview/), read 2026-12-17). The word kinetic is on the second of those two pages, not the first, which is where an earlier version of this paragraph cited it. Microsoft's Fabric IQ ontology, in preview, is "a shared, machine-understandable representation of your business" bound to data so that "people, applications, and AI agents" share one vocabulary ([docs](https://learn.microsoft.com/en-us/fabric/iq/ontology/overview), read 2026-12-17); it says nothing about actions, and an earlier version of this paragraph attributed Palantir's word "kinetic" to it, which the audit caught.
 
 The honest summary of the difference: it was not that one model knew the rules. The rules were in both prompts. It was that one path checked them.
 
@@ -52,9 +52,9 @@ The last column of the first table is the one a report by the people who ran the
 
 ## What is in here
 
-- `src/actions.ts`, the nine actions, their arguments and their rules, declared once.
+- `src/actions.ts`, the **9** actions, their arguments and their rules, declared once.
 - `src/engine.ts`, those rules against a SQLite handle, a port of the Python the bench measured.
-- `mcp/server.ts`, the same actions over MCP on stdio, no dependencies. Point an agent at it and it gets nine actions and no SQL.
+- `mcp/server.ts`, the same actions over MCP on stdio, no dependencies. Point an agent at it and it gets those **9** actions and no SQL.
 - `src/generated/runs.json`, every recorded run, with the sha256 of each bench file it came from.
 - `public/data/shop.db`, the synthetic shop: 40 customers, 200 orders, 150 invoices, 10 refunds, no real person and no real money.
 
@@ -75,6 +75,6 @@ npm run check:targets     every control at least 24 by 24 at three widths
 
 ## The run behind the figures
 
-One model, **Qwen3-4B-Instruct-2507 Q4_K_M**, recorded **2026-12-21**: 40 requests, three sampled trials each at temperature 0.7 plus one greedy trial, on one synthetic English shop, with the requests, the gold answers and the actions written by the same hand. A large difference shows; a small one does not.
+One model, **Qwen3-4B-Instruct-2507 Q4_K_M**, recorded **2026-12-21**: **40** requests, **3** sampled trials each at temperature **0.7** plus one greedy trial, on one synthetic English shop, with the requests, the gold answers and the actions written by the same hand. A large difference shows; a small one does not.
 
 Licensed MIT.
