@@ -79,9 +79,15 @@ One model, **Qwen3-4B-Instruct-2507 Q4_K_M**, recorded **2026-12-21**: **40** re
 
 Licensed MIT.
 
-**`M25_BENCH`** is the one environment variable this repository reads. Set it to
+**`M25_BENCH`** is the one environment variable a reader ever sets. Set it to
 the `m25-ontology-actions` directory of the bench that recorded these runs and
 `npm run build:runs` rebuilds `src/generated/runs.json` from it. The bench is not
 committed, so nobody without it can rebuild the runs, and nobody needs to: the
 committed file is what the page and every gate read.
+
+`ACTIONLAYER_URL` is read as well, by the browser gates, and `npm run verify` sets it
+itself so that one preview server answers all of them. Nobody sets it by hand,
+which is why the workspace gate that holds switches to being named leaves it
+out, and why the sentence above used to say this repository reads one variable
+and was wrong.
 
