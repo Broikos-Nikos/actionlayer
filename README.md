@@ -78,3 +78,10 @@ npm run check:targets     every control at least 24 by 24 at three widths
 One model, **Qwen3-4B-Instruct-2507 Q4_K_M**, recorded **2026-12-21**: **40** requests, **3** sampled trials each at temperature **0.7** plus one greedy trial, on one synthetic English shop, with the requests, the gold answers and the actions written by the same hand. A large difference shows; a small one does not.
 
 Licensed MIT.
+
+**`M25_BENCH`** is the one environment variable this repository reads. Set it to
+the `m25-ontology-actions` directory of the bench that recorded these runs and
+`npm run build:runs` rebuilds `src/generated/runs.json` from it. The bench is not
+committed, so nobody without it can rebuild the runs, and nobody needs to: the
+committed file is what the page and every gate read.
+
