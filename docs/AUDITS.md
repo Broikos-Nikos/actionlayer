@@ -34,6 +34,8 @@ Findings are filed by the auditor session that reads this project independently,
 
 The auditor broke nine gates on a scratch clone. **Six of the nine breaks passed unnoticed.** Every figure was right and every claim stayed inside what M25 measured; what was missing was the gates' ability to fail. That is the more serious half, and the whole table below is the follow-up commit.
 
+18 findings, 18 closed.
+
 | id | severity | status | what |
 |---|---|---|---|
 | `AL10` | medium | fixed | An undeclared refusal code in the engine passed both gates. `check:declared` read the declaration and the server's tool list and compared neither to the codes in them. It now scans both source files for every code they can return and compares the set with the declaration in both directions. Three codes were already undeclared: `missing_argument`, `unknown_tool` and `read_only`, now in `PROTOCOL_CODES`. |
@@ -59,6 +61,8 @@ The auditor broke nine gates on a scratch clone. **Six of the nine breaks passed
 
 All eighteen fixes held and all six earlier breaks failed. The three attack points I asked the auditor to try gave one medium and three low, and two more came with them.
 
+6 findings, 6 closed.
+
 | id | severity | status | what |
 |---|---|---|---|
 | `AL28` | medium | fixed | The scan for returnable codes read single quoted literals only, so an undeclared code written in double quotes, as a template literal, or held in a variable passed `check:declared`. The floor on how many codes it finds did not help: the codes were there, the syntax was not readable. Every `refuse(` and every `error:` must now be followed by a single quoted literal, with four shapes allowed by name because they originate no code: a comment, the `Refusal` type's own field, `call()` forwarding an already originated code, and JSON-RPC's numeric protocol error. A fifth shape fails and the gate prints the line. |
@@ -72,6 +76,8 @@ All eighteen fixes held and all six earlier breaks failed. The three attack poin
 
 R1 to R6 held and the three syntax breaks failed. The three attack points gave one medium and two low, and the medium ended the whole class.
 
+3 findings, 3 closed.
+
 | id | severity | status | what |
 |---|---|---|---|
 | `AL34` | medium | fixed | The four allowed shapes could still hide a code three ways: `throw new Refused('needs_review', ...)` straight in an action, since only lines containing `refuse(` or `error:` were read and `call()` forwards through the allowed `error: e.code`; a variable refusal on the line before a literal one, which the two line window excused; and `refuse(code, ...)` with the code taken from an array, since that shape was allowed anywhere rather than only in the helper. The auditor's conclusion was right: a regex will keep losing this. `RefusalCode` is now a type, derived from the two declarations rather than written out, and used by `refuse()`, `Refused` and the reply's `error` field. `tsc --noEmit` runs first in `npm run build`, so an undeclared literal or a plain `string` is a compile error in any syntax. Both shapes the regex missed now fail to compile. The scan stays, because it answers the other direction: whether a declared code is one the engine can produce. |
@@ -83,6 +89,8 @@ The auditor also confirmed rowid keying masks nothing, since all four tables key
 ## The re-check of `2e98753`
 
 S1 to S3 held, a CRLF fresh clone passed everything, and the auditor confirmed the type and the scan cover each other: a cast past the type is caught by the scan's syntax rule, so both stay. Two left, both fixed.
+
+3 findings, 2 closed.
 
 | id | severity | status | what |
 |---|---|---|---|
