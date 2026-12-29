@@ -20,8 +20,12 @@
  * written something the database does not show, so a page that showed only the
  * transcript would report the agent's own account of itself.
  *
- * Dropped: the system prompt (identical across runs, in `docs/PROMPT.md`), the
- * token counts, the wall clock, and the raw assistant text between calls.
+ * Dropped: the system prompt, the token counts, the wall clock, and the raw
+ * assistant text between calls. The prompt was identical across every run and
+ * only its version is kept, `prompt: "v4"` in `src/generated/runs.json`. This
+ * comment pointed at `docs/PROMPT.md` until 29 December 2026, and that file has
+ * never been in this repository in any branch: a pointer to a file nobody can
+ * open reads as evidence and is worse than saying the text is not here.
  */
 
 import { DatabaseSync } from 'node:sqlite'

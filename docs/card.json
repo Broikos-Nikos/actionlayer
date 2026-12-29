@@ -1,6 +1,6 @@
 {
   "why": "What was on screen when public/card.png was taken, so a caption or an og:description can be held to the picture rather than to a memory of it.",
-  "made": "2026-12-22",
+  "made": "2026-12-29",
   "viewport": {
     "width": 1200,
     "height": 630
@@ -11,7 +11,7 @@
     "title": "actionlayer: the limit the server keeps, not the one in the prompt",
     "background": "#080604",
     "headline": "The shop's rules were in both prompts. Only one path checked them.",
-    "ogTitle": "The limit the server keeps, not the one in the prompt",
+    "ogTitle": "The shop's rules were in both prompts. Only one path checked them.",
     "ogImage": "https://broikos-nikos.github.io/actionlayer/card.png",
     "firstScreenChars": 399,
     "numbers": [
@@ -78,7 +78,8 @@
       "8",
       "88213,",
       "89",
-      "89.90"
+      "89.90",
+      "9"
     ]
   }
 }

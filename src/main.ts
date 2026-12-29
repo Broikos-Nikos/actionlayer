@@ -248,6 +248,14 @@ const drawTotals = (): void => {
 const drawActions = (): void => {
   const host = el('[data-actions]')
   host.replaceChildren()
+  /* The head claims a count of typed actions and the page rendered all of them
+     without ever stating it, so a reader had to count the cards and a gate
+     comparing the head's numbers against the page found one that was absent.
+     Both numbers come from the array, so neither can drift from the cards. */
+  const writes = ACTIONS.filter((a) => a.writes).length
+  el('[data-actions-caption]').textContent =
+    `${ACTIONS.length} typed actions. ${writes} of them change the shop and the other ` +
+    `${ACTIONS.length - writes} only read. The server enforces every rule below.`
   for (const a of ACTIONS) {
     const card = document.createElement('div')
     card.className = a.writes ? 'action action--write' : 'action'
